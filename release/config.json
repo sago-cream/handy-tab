@@ -1,0 +1,17 @@
+{
+  "assets": [
+    "HandyTab-{version}.zip",
+    "handytab.rb",
+    "SHA256SUMS"
+  ],
+  "archive": ".build/dist/HandyTab-{version}.zip",
+  "cask": ".build/dist/handytab.rb",
+  "app": "HandyTab.app",
+  "package": [
+    "scripts/brew.sh",
+    "--version",
+    "{version}",
+    "--repo",
+    "sago-cream/handy-tab"
+  ]
+}

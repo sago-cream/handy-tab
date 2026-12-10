@@ -52,6 +52,9 @@ calibrate the contact-size and movement thresholds for a device.
 
 ## Release packaging
 
+For normal releases, use the [verified candidate workflow](release/README.md). The local commands below are for recovery only.
+
+
 Generate a versioned app archive and Homebrew cask:
 
 ```bash
