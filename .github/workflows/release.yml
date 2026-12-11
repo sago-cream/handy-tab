@@ -15,6 +15,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: handytab-release
+  cancel-in-progress: false
+
 jobs:
   package-macos:
     runs-on: macos-15
