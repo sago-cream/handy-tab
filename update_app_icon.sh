@@ -1,8 +1,12 @@
 #!/bin/bash
 # Script to convert assets/icon.png into assets/AppIcon.icns
 
+set -eu
+
 PNG="assets/icon.png"
-ICONSET="assets/AppIcon.iconset"
+workdir="$(mktemp -d assets/.handytab-icon.XXXXXX)"
+trap 'rm -rf "$workdir"' EXIT
+ICONSET="$workdir/AppIcon.iconset"
 
 mkdir -p "$ICONSET"
 
@@ -18,10 +22,7 @@ sips -z 512 512   "$PNG" --out "$ICONSET/icon_256x256@2x.png"
 sips -z 512 512   "$PNG" --out "$ICONSET/icon_512x512.png"
 sips -z 1024 1024 "$PNG" --out "$ICONSET/icon_512x512@2x.png"
 
-# Convert iconset to icns
-iconutil -c icns "$ICONSET" -o assets/AppIcon.icns
-
-# Clean up
-rm -rf "$ICONSET"
+iconutil -c icns "$ICONSET" -o "$workdir/AppIcon.icns"
+mv "$workdir/AppIcon.icns" assets/AppIcon.icns
 
 echo "Regenerated assets/AppIcon.icns from assets/icon.png"
