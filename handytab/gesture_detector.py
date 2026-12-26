@@ -51,7 +51,6 @@ class GestureTriggerStateMachine:
             if now < self._cooldown_until:
                 return False
             self.phase = "idle"
-            self._samples.clear()
 
         if self.phase == "triggered":
             if (
@@ -60,7 +59,6 @@ class GestureTriggerStateMachine:
             ):
                 self.phase = "cooldown"
                 self._cooldown_until = now + self.cooldown_seconds
-                self._samples.clear()
             return False
 
         self._samples.append(trigger_ready)
@@ -71,7 +69,7 @@ class GestureTriggerStateMachine:
         else:
             self.phase = "idle"
 
-        if len(self._samples) >= self.required_hits and hits >= self.required_hits:
+        if hits >= self.required_hits:
             self.phase = "triggered"
             self._samples.clear()
             return True
@@ -202,8 +200,6 @@ class GestureDetector:
                 self._process_frame(recognizer, frame, frame_count, timestamp_ms)
 
                 # Throttle: cap detection rate to avoid hammering the recognizer.
-                # With FRAME_SKIP=3 and ~30 fps camera this fires ~10 times/sec;
-                # the sleep ensures we never exceed that even on fast cameras.
                 time.sleep(0.033)
 
         except Exception as e:
@@ -219,7 +215,6 @@ class GestureDetector:
                 logger.info("Recognizer closed")
 
     def _create_recognizer(self):
-        """Create and return a MediaPipe GestureRecognizer."""
         import cv2
         import mediapipe as mp
         from mediapipe.tasks.python import BaseOptions
@@ -245,7 +240,6 @@ class GestureDetector:
         return GestureRecognizer.create_from_options(options)
 
     def _process_frame(self, recognizer, frame, frame_count: int, timestamp_ms: int):
-        """Process a single frame for gesture recognition."""
         # Convert BGR (OpenCV) to RGB (MediaPipe)
         rgb_frame = self._cv2.cvtColor(frame, self._cv2.COLOR_BGR2RGB)
         mp_image = self._mp.Image(
@@ -264,7 +258,7 @@ class GestureDetector:
         gesture_name = "No_Hand"
         confidence = 0.0
 
-        if result.gestures and len(result.gestures) > 0:
+        if result.gestures:
             top_gesture = result.gestures[0][0]
             gesture_name = top_gesture.category_name
             confidence = top_gesture.score

@@ -10,7 +10,6 @@ import logging
 import signal
 import sys
 import threading
-import time
 
 from . import config
 from .gesture_detector import GestureDetector
@@ -27,7 +26,6 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run HandyTab camera gestures as a JSON worker.")
     parser.add_argument(
         "--target-gesture",
-        default=None,
         help="MediaPipe gesture name to trigger on. Defaults to Open_Palm.",
     )
     parser.add_argument(
@@ -72,8 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     detector.start()
 
     try:
-        while not stopped.is_set():
-            time.sleep(0.1)
+        stopped.wait()
     finally:
         detector.stop()
         logger.info("Gesture worker stopped")

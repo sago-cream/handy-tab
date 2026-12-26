@@ -147,7 +147,6 @@ struct TapGesture: Sendable {
         phase = .idle
         startTime = nil
         fingers.removeAll(keepingCapacity: true)
-        activeIDs.removeAll(keepingCapacity: true)
         releasedIDs.removeAll(keepingCapacity: true)
         sawThree = false
     }
