@@ -70,6 +70,8 @@ class ReleaseControlTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "provenance"):
             self.publish()
 
+
+class VersionTests(unittest.TestCase):
     def test_version_rejects_non_semver(self):
         for value in ["v1.2.3", "1.02.3", "1.2.3-beta"]:
             with self.assertRaises(SystemExit):
