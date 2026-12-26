@@ -68,7 +68,6 @@ def prepare(requested):
     changes = cmd(*args).splitlines()
     public = [re.sub(r"^(feat|fix|perf)(\([^)]*\))?!?:\s*", "", x) for x in changes if re.match(r"^(feat|fix|perf)(\((?!ci\b|release\b)[^)]*\))?!?:", x)]
     notes = "\n".join("- " + x for x in public) or "TODO: write customer-facing release notes"
-    CANDIDATE.parent.mkdir(exist_ok=True)
     write_json(CANDIDATE, {"schemaVersion": 1, "version": next_version, "previousVersion": previous, "changesThroughSha": cmd("git", "rev-parse", "HEAD")})
     NOTES.write_text("## What's Changed\n\n" + notes + "\n")
     (ROOT / "VERSION").write_text(next_version + "\n")

@@ -189,11 +189,7 @@ while IFS= read -r -d '' binary; do
     fi
 done < <(find "$APP_BUNDLE_PATH/Contents" -type f -print0)
 
-if [[ "$CODE_SIGN_IDENTITY" == "-" ]]; then
-    codesign --force --sign "$CODE_SIGN_IDENTITY" "$APP_BUNDLE_PATH" >/dev/null
-else
-    codesign --force --options runtime --timestamp --sign "$CODE_SIGN_IDENTITY" "$APP_BUNDLE_PATH" >/dev/null
-fi
+sign_binary "$APP_BUNDLE_PATH"
 
 rm -rf "$TRACKED_DIST_DIR/${APP_NAME}.app"
 cp -R "$APP_BUNDLE_PATH" "$TRACKED_DIST_DIR/${APP_NAME}.app"
