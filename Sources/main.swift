@@ -259,7 +259,8 @@ struct WorkerEvent: Decodable {
     }
 }
 
-final class PythonGestureWorker: @unchecked Sendable {
+@MainActor
+final class PythonGestureWorker {
     var onEvent: ((WorkerEvent) -> Void)?
     var onExit: (() -> Void)?
 
@@ -273,7 +274,7 @@ final class PythonGestureWorker: @unchecked Sendable {
         process?.isRunning == true
     }
 
-    func start() throws {
+    func start(launch: (Process) throws -> Void = { try $0.run() }) throws {
         if isRunning {
             return
         }
@@ -281,6 +282,8 @@ final class PythonGestureWorker: @unchecked Sendable {
         let root = workerRootURL()
         let executable = pythonExecutablePath(workerRootURL: root)
 
+        stop()
+        outputBuffer = ""
         let process = Process()
         let stdout = Pipe()
         let standardErrorPipe = Pipe()
@@ -297,8 +300,12 @@ final class PythonGestureWorker: @unchecked Sendable {
         process.standardOutput = stdout
         process.standardError = standardErrorPipe
 
-        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            self?.handleOutput(handle.availableData)
+        stdout.fileHandleForReading.readabilityHandler = { [weak self, weak process] handle in
+            let data = handle.availableData
+            guard let process, !data.isEmpty else { return }
+            DispatchQueue.main.async {
+                self?.handleOutput(data, from: process)
+            }
         }
         standardErrorPipe.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
@@ -306,33 +313,30 @@ final class PythonGestureWorker: @unchecked Sendable {
                 FileHandle.standardError.write(data)
             }
         }
-        process.terminationHandler = { [weak self] _ in
+        process.terminationHandler = { [weak self] finished in
             DispatchQueue.main.async {
-                self?.stopHandlers()
-                self?.onExit?()
+                guard let self, self.process === finished else { return }
+                self.stopHandlers()
+                self.onExit?()
             }
         }
 
-        try process.run()
+        try launch(process)
         self.process = process
         stdoutPipe = stdout
         stderrPipe = standardErrorPipe
     }
 
     func stop() {
-        guard let process else {
-            stopHandlers()
-            return
-        }
-        if process.isRunning {
-            process.terminate()
+        if process?.isRunning == true {
+            process?.terminate()
         }
         stopHandlers()
         self.process = nil
     }
 
-    private func handleOutput(_ data: Data) {
-        guard !data.isEmpty, let text = String(data: data, encoding: .utf8) else {
+    func handleOutput(_ data: Data, from source: Process) {
+        guard process === source, let text = String(data: data, encoding: .utf8) else {
             return
         }
         outputBuffer += text
@@ -347,9 +351,8 @@ final class PythonGestureWorker: @unchecked Sendable {
             else {
                 continue
             }
-            DispatchQueue.main.async { [weak self] in
-                self?.onEvent?(event)
-            }
+            onEvent?(event)
+            guard process === source else { return }
         }
     }
 
