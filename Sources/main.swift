@@ -291,6 +291,7 @@ final class PythonGestureWorker: @unchecked Sendable {
             "handytab.gesture_worker",
             "--target-gesture",
             ConfigStore.handWaveGesture,
+            "--no-observations",
         ]
         process.environment = workerEnvironment(workerRootURL: root)
         process.standardOutput = stdout
@@ -411,7 +412,7 @@ final class PythonGestureWorker: @unchecked Sendable {
 // MARK: - Menu Bar App
 
 @MainActor
-final class AppController: NSObject {
+final class AppController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let config = ConfigStore.shared
     private let targetOpener = TargetOpener()
@@ -486,6 +487,7 @@ final class AppController: NSObject {
 
     private func buildMenu() -> NSMenu {
         let menu = NSMenu()
+        menu.delegate = self
 
         trackpadStatusItem.isEnabled = false
         menu.addItem(trackpadStatusItem)
@@ -513,6 +515,10 @@ final class AppController: NSObject {
         menu.addItem(quit)
 
         return menu
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        refreshMenu()
     }
 
     private func refreshMenu() {
@@ -581,7 +587,7 @@ final class AppController: NSObject {
     private func handleWorkerEvent(_ event: WorkerEvent) {
         switch event.type {
         case "observation":
-            break
+            return
         case "trigger":
             handleTrigger(source: "camera")
         case "error":
