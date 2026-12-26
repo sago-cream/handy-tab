@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import plistlib
 from pathlib import Path
 import tempfile
 import unittest
@@ -12,6 +13,18 @@ spec.loader.exec_module(mod)
 
 
 class NotaryStateTests(unittest.TestCase):
+    def test_codesign_receives_inline_requirement(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(mod, "run") as run:
+            app = Path(tmp)
+            (app / "Contents").mkdir()
+            (app / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": "1.2.3"}))
+            mod.verify_app(app, "1.2.3", "EXAMPLE123")
+            args = run.call_args.args[0]
+            requirement = args[args.index("-R") + 1]
+            self.assertTrue(requirement.startswith("=anchor apple generic"))
+            self.assertIn('certificate leaf[subject.OU] = "EXAMPLE123"', requirement)
+            self.assertIn("certificate leaf[field.1.2.840.113635.100.6.1.13] exists", requirement)
+
     def test_only_exact_signed_candidate_can_resume(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"GITHUB_REPOSITORY": "owner/app"}):
             root = Path(tmp)
