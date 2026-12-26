@@ -30,6 +30,11 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="MediaPipe gesture name to trigger on. Defaults to Open_Palm.",
     )
+    parser.add_argument(
+        "--no-observations",
+        action="store_true",
+        help="Skip per-frame events while retaining ready, trigger and error events.",
+    )
     return parser
 
 
@@ -50,14 +55,15 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
 
+    def emit_observation(name, confidence):
+        _emit({"type": "observation", "gesture": name, "confidence": confidence})
+
     detector = GestureDetector(
         target_gesture=target_gesture,
         on_gesture=lambda name, confidence: _emit(
             {"type": "trigger", "gesture": name, "confidence": confidence}
         ),
-        on_observation=lambda name, confidence: _emit(
-            {"type": "observation", "gesture": name, "confidence": confidence}
-        ),
+        on_observation=None if args.no_observations else emit_observation,
         on_error=lambda message: (_emit({"type": "error", "message": message}), stopped.set()),
     )
 
