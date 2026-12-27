@@ -18,11 +18,11 @@ final class ConfigStore: @unchecked Sendable {
     }
 
     var targetURL: String {
-        normalizeURL(string(for: "target_url") ?? "https://hsichen.dev")
+        normalizeURL(loadRaw()["target_url"] as? String ?? "https://hsichen.dev")
     }
 
     var handWaveWebcamEnabled: Bool {
-        bool(for: "hand_wave_webcam_enabled", defaultValue: false)
+        loadRaw()["hand_wave_webcam_enabled"] as? Bool ?? false
     }
 
     func setTargetURL(_ value: String) throws {
@@ -33,21 +33,9 @@ final class ConfigStore: @unchecked Sendable {
         try set("hand_wave_webcam_enabled", value: value)
     }
 
-    private func string(for key: String) -> String? {
-        loadRaw()[key] as? String
-    }
-
-    private func bool(for key: String, defaultValue: Bool) -> Bool {
-        loadRaw()[key] as? Bool ?? defaultValue
-    }
-
-    private func set(_ key: String, value: Any?) throws {
+    private func set(_ key: String, value: Any) throws {
         var raw = loadRaw()
-        if let value {
-            raw[key] = value
-        } else {
-            raw.removeValue(forKey: key)
-        }
+        raw[key] = value
         let data = try JSONSerialization.data(withJSONObject: raw, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: configURL, options: .atomic)
     }
@@ -210,23 +198,21 @@ final class TargetOpener {
         }
 
         let config = ConfigStore.shared
-        _ = runProcess("/usr/bin/open", arguments: [config.targetURL], timeout: 1)
+        runProcess("/usr/bin/open", arguments: [config.targetURL], timeout: 1)
         lastOpenTime = now
     }
 
-    @discardableResult
-    private func runProcess(_ executable: String, arguments: [String], timeout: TimeInterval) -> String? {
+    private func runProcess(_ executable: String, arguments: [String], timeout: TimeInterval) {
         let process = Process()
-        let output = Pipe()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
-        process.standardOutput = output
-        process.standardError = Pipe()
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
 
         do {
             try process.run()
         } catch {
-            return nil
+            return
         }
 
         let deadline = Date().addingTimeInterval(timeout)
@@ -236,8 +222,6 @@ final class TargetOpener {
         if process.isRunning {
             process.terminate()
         }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        return String(data: data, encoding: .utf8)
     }
 }
 
@@ -439,7 +423,6 @@ final class AppController: NSObject, NSMenuDelegate {
             self?.handleTrigger(source: "trackpad")
         }
 
-        refreshMenu()
         startTrackpad()
         if config.handWaveWebcamEnabled {
             startCamera()
