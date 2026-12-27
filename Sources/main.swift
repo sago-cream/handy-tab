@@ -335,7 +335,7 @@ final class PythonGestureWorker {
         self.process = nil
     }
 
-    func handleOutput(_ data: Data, from source: Process) {
+    private func handleOutput(_ data: Data, from source: Process) {
         guard process === source, let text = String(data: data, encoding: .utf8) else {
             return
         }
