@@ -23,6 +23,14 @@ sips -z 512 512   "$PNG" --out "$ICONSET/icon_512x512.png"
 sips -z 1024 1024 "$PNG" --out "$ICONSET/icon_512x512@2x.png"
 
 iconutil -c icns "$ICONSET" -o "$workdir/AppIcon.icns"
-mv "$workdir/AppIcon.icns" assets/AppIcon.icns
+target=assets/AppIcon.icns
+replacement="$workdir/AppIcon.icns"
+if [[ -f "$target" ]]; then
+    # Keep the existing permissions and ACL on the staged file until rename.
+    cp -p "$target" "$workdir/replacement"
+    cat "$replacement" > "$workdir/replacement"
+    replacement="$workdir/replacement"
+fi
+mv "$replacement" "$target"
 
 echo "Regenerated assets/AppIcon.icns from assets/icon.png"
