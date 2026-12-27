@@ -1,0 +1,32 @@
+name: Offline tests
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      HANDYTAB_TEST_TRACKPAD: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check packaging scripts
+        run: |
+          for script in scripts/*.sh update_app_icon.sh; do
+            bash -n "$script"
+          done
+      - name: Run Swift tests without devices
+        run: swift test -j 1 --no-parallel
+      - name: Run offline app tests
+        run: python3 -m unittest discover -s Tests -p 'test_*.py' -v
+      - name: Verify release and notarization safeguards with fixtures
+        run: python3 -m unittest -v scripts/test-release-control.py scripts/test-desktop-notary.py
