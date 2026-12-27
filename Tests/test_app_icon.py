@@ -47,3 +47,11 @@ class AppIconTests(unittest.TestCase):
         self.assertNotIn(b"Regenerated", result.stdout)
         self.assertEqual(self.icon.read_bytes(), b"previous")
         self.assertEqual(stat.S_IMODE(self.icon.stat().st_mode), 0o600)
+
+    def test_directory_is_not_an_icon_destination(self):
+        self.icon.unlink()
+        self.icon.mkdir()
+        result = self.convert()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn(b"Regenerated", result.stdout)
+        self.assertEqual(list(self.icon.iterdir()), [])
