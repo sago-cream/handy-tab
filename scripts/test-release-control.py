@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 path = Path(__file__).with_name("release-control.py")
 spec = importlib.util.spec_from_file_location("release_control", path)
@@ -28,6 +28,8 @@ class ReleaseControlTests(unittest.TestCase):
         self.notes = self.root / "notes.md"
         self.notes.write_text("Customer-facing notes")
         self.output = self.root / "output"
+        self.download = b"tested signed bytes"
+        self.command = Mock(side_effect=self.fake_cmd)
 
     def fake_cmd(self, *args):
         if args[:2] == ("git", "rev-parse"):
@@ -39,7 +41,7 @@ class ReleaseControlTests(unittest.TestCase):
         if args[:3] == ("gh", "release", "view"):
             return json.dumps({"isDraft": True, "isPrerelease": False, "assets": [{"name": "app.zip"}]})
         if args[:3] == ("gh", "release", "download"):
-            (Path(args[-1]) / "app.zip").write_bytes(b"tested signed bytes")
+            (Path(args[-1]) / "app.zip").write_bytes(self.download)
             return ""
         if args[:3] == ("gh", "release", "edit"):
             self.assertIn("--title", args)
@@ -48,9 +50,9 @@ class ReleaseControlTests(unittest.TestCase):
         self.fail(str(args))
 
     def publish(self):
-        with patch.object(release, "candidate", return_value=self.candidate), patch.object(release, "verify_run", return_value=self.run), patch.object(release, "asset_names", return_value=["app.zip"]), patch.object(release, "NOTES", self.notes), patch.object(release, "cmd", side_effect=self.fake_cmd) as command, patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output)}):
+        with patch.object(release, "candidate", return_value=self.candidate), patch.object(release, "verify_run", return_value=self.run), patch.object(release, "asset_names", return_value=["app.zip"]), patch.object(release, "NOTES", self.notes), patch.object(release, "cmd", self.command), patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output)}):
             release.publish("123", "1", self.dir)
-            self.assertTrue(any(call.args[:3] == ("gh", "release", "edit") for call in command.call_args_list))
+            self.assertTrue(any(call.args[:3] == ("gh", "release", "edit") for call in self.command.call_args_list))
 
     def test_publish_exact_bytes(self):
         self.publish()
@@ -60,6 +62,13 @@ class ReleaseControlTests(unittest.TestCase):
         (self.dir / "app.zip").write_bytes(b"changed")
         with self.assertRaisesRegex(SystemExit, "checksum mismatch"):
             self.publish()
+
+    def test_changed_draft_download_blocks_publication(self):
+        self.download = b"replaced draft asset"
+        with self.assertRaisesRegex(SystemExit, "Release asset bytes differ"):
+            self.publish()
+        self.assertFalse(any(call.args[:3] == ("gh", "release", "edit") for call in self.command.call_args_list))
+        self.assertFalse(self.output.exists())
 
     def test_changed_candidate_rejected(self):
         self.candidate = {**self.candidate, "changesThroughSha": "c" * 40}

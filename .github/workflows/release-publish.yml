@@ -26,8 +26,6 @@ jobs:
     permissions:
       contents: write
       actions: read
-    outputs:
-      tag: ${{ steps.publish.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
