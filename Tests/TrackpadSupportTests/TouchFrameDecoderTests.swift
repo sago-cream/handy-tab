@@ -16,7 +16,11 @@ struct TouchFrameDecoderTests {
     @Test func malformedBuffersAreRejected() {
         #expect(TouchFrameDecoder.decode(nil, count: 1) == nil)
         #expect(TouchFrameDecoder.decode(nil, count: -1) == nil)
-        #expect(TouchFrameDecoder.decode(nil, count: 33) == nil)
+        var touches = Array(repeating: MTTouch(), count: 33)
+        touches.withUnsafeMutableBufferPointer { buffer in
+            #expect(TouchFrameDecoder.decode(buffer.baseAddress, count: 32)?.count == 32)
+            #expect(TouchFrameDecoder.decode(buffer.baseAddress, count: 33) == nil)
+        }
     }
 
     @Test func copiesContactDataWhileFrameworkBufferIsAlive() throws {
