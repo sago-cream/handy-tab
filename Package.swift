@@ -25,6 +25,7 @@ let package = Package(
             path: "Sources",
             exclude: ["CMultitouch", "TrackpadSupport"]
         ),
+        .testTarget(name: "HandyTabTests", dependencies: ["HandyTab"]),
         .testTarget(name: "TrackpadSupportTests", dependencies: ["TrackpadSupport", "CMultitouch"]),
     ]
 )
