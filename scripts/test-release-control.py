@@ -28,6 +28,7 @@ class ReleaseControlTests(unittest.TestCase):
         self.notes = self.root / "notes.md"
         self.notes.write_text("Customer-facing notes")
         self.output = self.root / "output"
+        self.download = b"tested signed bytes"
 
     def fake_cmd(self, *args):
         if args[:2] == ("git", "rev-parse"):
@@ -39,7 +40,7 @@ class ReleaseControlTests(unittest.TestCase):
         if args[:3] == ("gh", "release", "view"):
             return json.dumps({"isDraft": True, "isPrerelease": False, "assets": [{"name": "app.zip"}]})
         if args[:3] == ("gh", "release", "download"):
-            (Path(args[-1]) / "app.zip").write_bytes(b"tested signed bytes")
+            (Path(args[-1]) / "app.zip").write_bytes(self.download)
             return ""
         if args[:3] == ("gh", "release", "edit"):
             return ""
@@ -58,6 +59,12 @@ class ReleaseControlTests(unittest.TestCase):
         (self.dir / "app.zip").write_bytes(b"changed")
         with self.assertRaisesRegex(SystemExit, "checksum mismatch"):
             self.publish()
+
+    def test_changed_draft_download_blocks_publication(self):
+        self.download = b"replaced draft asset"
+        with self.assertRaisesRegex(SystemExit, "Release asset bytes differ"):
+            self.publish()
+        self.assertFalse(self.output.exists())
 
     def test_changed_candidate_rejected(self):
         self.candidate = {**self.candidate, "changesThroughSha": "c" * 40}
