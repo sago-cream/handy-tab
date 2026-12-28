@@ -38,6 +38,14 @@ class GestureTriggerStateMachine:
         self._absent_since = None
         self._cooldown_until = 0.0
 
+    def missed_frame(self):
+        """Age pending hits without treating missing data as a confirmed release."""
+        self._absent_since = None
+        if self.phase == "candidate":
+            self._samples.append(False)
+            if not any(self._samples):
+                self.phase = "idle"
+
     def observe(self, candidate: bool, trigger_ready: bool, now: float | None = None) -> bool:
         """Return True exactly once when the gesture is confirmed."""
         now = time.monotonic() if now is None else now
@@ -55,7 +63,7 @@ class GestureTriggerStateMachine:
         if self.phase == "triggered":
             if (
                 self._absent_since is not None
-                and now - self._absent_since >= self.release_absent_seconds
+                and now >= self._absent_since + self.release_absent_seconds
             ):
                 self.phase = "cooldown"
                 self._cooldown_until = now + self.cooldown_seconds
@@ -184,6 +192,7 @@ class GestureDetector:
             while not self._stop_event.is_set():
                 ret, frame = cap.read()
                 if not ret:
+                    self._state.missed_frame()
                     logger.warning("Failed to read frame from camera")
                     time.sleep(0.1)
                     continue
@@ -250,6 +259,7 @@ class GestureDetector:
         try:
             result = recognizer.recognize_for_video(mp_image, timestamp_ms)
         except Exception as e:
+            self._state.missed_frame()
             logger.debug("Recognition error on frame %d (ts=%dms): %s", frame_count, timestamp_ms, e)
             return
 
