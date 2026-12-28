@@ -33,14 +33,43 @@ private func deliver(_ text: String, to handler: (FileHandle) -> Void) throws {
 
     let pipe = try #require(second.standardOutput as? Pipe)
     let currentHandler = try #require(pipe.fileHandleForReading.readabilityHandler)
-    try deliver("{\"type\":\"trigger\"}\n", to: currentHandler)
+    try deliver("{\"type\":\"trig", to: currentHandler)
+    await drainCallbacks()
+    #expect(events.isEmpty)
     try deliver("{\"type\":\"error\"}\n", to: oldHandler)
+    try deliver("ger\"}\n", to: currentHandler)
     let exit = try #require(first.terminationHandler)
     exit(first)
     await drainCallbacks()
     #expect(events == ["trigger"])
     #expect(exits == 0)
     #expect(pipe.fileHandleForReading.readabilityHandler != nil)
+
+    let currentExit = try #require(second.terminationHandler)
+    currentExit(second)
+    await drainCallbacks()
+    #expect(exits == 1)
+    #expect(pipe.fileHandleForReading.readabilityHandler == nil)
+    let stderr = try #require(second.standardError as? Pipe)
+    #expect(stderr.fileHandleForReading.readabilityHandler == nil)
+}
+
+@MainActor
+@Test func stoppingDuringDeliveryDiscardsRemainingEvents() async throws {
+    let worker = PythonGestureWorker()
+    var events = [String]()
+    worker.onEvent = { [weak worker] event in
+        events.append(event.type)
+        worker?.stop()
+    }
+    var launched: Process?
+    try worker.start { launched = $0 }
+    defer { worker.stop() }
+    let pipe = try #require(launched?.standardOutput as? Pipe)
+    let handler = try #require(pipe.fileHandleForReading.readabilityHandler)
+    try deliver("{\"type\":\"ready\"}\n{\"type\":\"trigger\"}\n", to: handler)
+    await drainCallbacks()
+    #expect(events == ["ready"])
 }
 
 private func drainCallbacks() async {
