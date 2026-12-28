@@ -54,6 +54,46 @@ class ReleaseControlTests(unittest.TestCase):
             release.publish("123", "1", self.dir)
             self.assertTrue(any(call.args[:3] == ("gh", "release", "edit") for call in self.command.call_args_list))
 
+    def seal(self):
+        target = self.root / "sealed"
+        with patch.object(release, "candidate", return_value=self.candidate), \
+                patch.object(release, "check_tag", return_value=self.sha), \
+                patch.object(release, "asset_names", return_value=["app.zip"]), \
+                patch.dict(os.environ, {"GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "1"}):
+            release.seal("v1.2.3", self.dir, target)
+        return target
+
+    def test_seal_exact_assets(self):
+        (self.dir / "manifest.json").unlink()
+        target = self.seal()
+        self.assertEqual(json.loads((target / "manifest.json").read_text()), self.manifest)
+        self.assertEqual((target / "app.zip").read_bytes(), self.download)
+
+    def test_seal_rejects_extra_before_copy(self):
+        with self.assertRaisesRegex(SystemExit, "asset set differs"):
+            self.seal()
+        self.assertFalse((self.root / "sealed").exists())
+
+    def test_seal_rejects_link_before_copy(self):
+        (self.dir / "manifest.json").unlink()
+        asset = self.dir / "app.zip"
+        asset.symlink_to(asset.rename(self.root / "outside"))
+        with self.assertRaisesRegex(SystemExit, "non-regular"):
+            self.seal()
+        self.assertFalse((self.root / "sealed").exists())
+
+    def test_publish_rejects_linked_inputs(self):
+        for name in ("manifest.json", "app.zip"):
+            with self.subTest(name=name):
+                item = self.dir / name
+                original = item.rename(self.root / name)
+                item.symlink_to(original)
+                with self.assertRaisesRegex(SystemExit, "non-regular"):
+                    self.publish()
+                self.command.assert_not_called()
+                item.unlink()
+                original.rename(item)
+
     def test_publish_exact_bytes(self):
         self.publish()
         self.assertEqual(self.output.read_text(), "tag=v1.2.3\n")
