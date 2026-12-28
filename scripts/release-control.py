@@ -121,16 +121,22 @@ def digest(path):
         return h.hexdigest()
 
 
-def inventory(directory, names):
+def validate_assets(directory, names):
+    require(not directory.is_symlink(), "Candidate contains non-regular assets")
     require(set(p.name for p in directory.iterdir()) == set(names), "Candidate asset set differs")
     require(all((directory / n).is_file() and not (directory / n).is_symlink() for n in names), "Candidate contains non-regular assets")
+
+
+def inventory(directory, names):
+    validate_assets(directory, names)
     return {n: digest(directory / n) for n in names}
 
 
 def seal(tag, source, target):
     head = check_tag(tag)
-    target.mkdir(parents=True)
     names = asset_names(tag)
+    validate_assets(source, names)
+    target.mkdir(parents=True)
     for name in names:
         shutil.copyfile(source / name, target / name)
     write_json(target / "manifest.json", {"schemaVersion": 1, "tag": tag, "sourceSha": head, "runId": os.environ["GITHUB_RUN_ID"], "runAttempt": os.environ["GITHUB_RUN_ATTEMPT"], "candidate": candidate(), "files": inventory(target, names)})
@@ -147,17 +153,16 @@ def verify_run(run_id, attempt):
 
 def publish(run_id, attempt, directory):
     run = verify_run(run_id, attempt)
-    manifest_path = directory / "manifest.json"
-    m = json.loads(manifest_path.read_text())
     c = candidate()
     tag = f"v{c['version']}"
+    names = asset_names(tag)
+    validate_assets(directory, [*names, "manifest.json"])
+    m = json.loads((directory / "manifest.json").read_text())
     require(m["schemaVersion"] == 1 and m["tag"] == tag and m["candidate"] == c and m["sourceSha"] == run["head_sha"] and m["runId"] == run_id and m["runAttempt"] == attempt and run["head_branch"] == tag, "Candidate provenance mismatch")
     require(cmd("git", "rev-parse", f"refs/tags/{tag}^{{commit}}") == m["sourceSha"], "Tag changed")
     remote = cmd("git", "ls-remote", "origin", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}")
     require(remote and remote.splitlines()[-1].split()[0] == m["sourceSha"], "Remote tag changed")
     cmd("git", "merge-base", "--is-ancestor", m["sourceSha"], "origin/main")
-    names = asset_names(tag)
-    require(set(p.name for p in directory.iterdir()) == set(names) | {"manifest.json"}, "Unexpected candidate assets")
     require({n: digest(directory / n) for n in names} == m["files"], "Candidate checksum mismatch")
     release = json.loads(cmd("gh", "release", "view", tag, "--json", "assets,isDraft,isPrerelease"))
     require(not release["isPrerelease"] and {x["name"] for x in release["assets"]} == set(names), "Draft asset set differs from candidate")
