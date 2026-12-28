@@ -102,7 +102,7 @@ struct TapGesture: Sendable {
             phase = .possibleTap
             startTime = timestamp
         }
-        if let startTime, timestamp - startTime > configuration.duration {
+        if let startTime, timestamp > startTime + configuration.duration {
             cancel()
         }
 
@@ -134,7 +134,7 @@ struct TapGesture: Sendable {
         activeIDs = currentIDs
 
         guard active.isEmpty else { return false }
-        let cooledDown = lastTriggerTime.map { timestamp - $0 >= configuration.cooldown } ?? true
+        let cooledDown = lastTriggerTime.map { timestamp >= $0 + configuration.cooldown } ?? true
         let shouldFire = phase == .possibleTap && sawThree && cooledDown
         if shouldFire {
             lastTriggerTime = timestamp

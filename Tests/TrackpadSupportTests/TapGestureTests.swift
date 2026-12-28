@@ -37,11 +37,20 @@ struct TapGestureTests {
         #expect(gesture.process([], timestamp: 0.35) == false)
     }
 
-    @Test(arguments: [0.299, 0.301]) func enforcesThe300MillisecondWindow(releaseTime: Double) {
+    @Test(arguments: [1.3.nextDown, 1.3, 1.3.nextUp]) func enforcesThe300MillisecondWindow(releaseTime: Double) {
         var gesture = TapGesture()
-        #expect(gesture.process(three, timestamp: 0) == false)
+        #expect(gesture.process(three, timestamp: 1) == false)
         let fired = gesture.process([], timestamp: releaseTime)
-        #expect(fired == (releaseTime <= 0.3))
+        #expect(fired == (releaseTime <= 1.3))
+    }
+
+    @Test(arguments: [1.2.nextDown, 1.2, 1.2.nextUp])
+    func cooldownIncludesItsDeadline(releaseTime: Double) {
+        var gesture = TapGesture()
+        #expect(gesture.process(three, timestamp: 0.9) == false)
+        #expect(gesture.process([], timestamp: 1) == true)
+        #expect(gesture.process(three, timestamp: 1.1) == false)
+        #expect(gesture.process([], timestamp: releaseTime) == (releaseTime >= 1.2))
     }
 
     @Test func longHoldCannotRearmUntilRelease() {
