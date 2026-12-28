@@ -29,8 +29,10 @@ class WorkerProtocolTests(unittest.TestCase):
         return [json.loads(line) for line in output.getvalue().splitlines()]
 
     def test_app_skips_only_observations(self):
-        default = self.replay([])
-        self.assertEqual(sum(e["type"] == "observation" for e in default), 1800)
-        events = self.replay(["--no-observations"])
-        self.assertEqual(events, [e for e in default if e["type"] != "observation"])
-        self.assertEqual([e["type"] for e in events], ["ready", "trigger", "error"])
+        ready = {"type": "ready", "target_gesture": "Open_Palm"}
+        observation = {"type": "observation", "gesture": "None", "confidence": 0.0}
+        trigger = {"type": "trigger", "gesture": "Open_Palm", "confidence": 0.95}
+        error = {"type": "error", "message": "disconnected"}
+
+        self.assertEqual(self.replay([]), [ready] + [observation] * 1800 + [trigger, error])
+        self.assertEqual(self.replay(["--no-observations"]), [ready, trigger, error])
