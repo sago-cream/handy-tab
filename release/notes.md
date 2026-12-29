@@ -1,3 +1,4 @@
 ## What's Changed
 
-- HandyTab now does less background work when Hand Wave Webcam is on. The menu refreshes when you open it instead of on every camera frame.
+- Three-finger taps now register right at the 300 ms limit and as soon as the 200 ms cooldown ends.
+- Hand Wave Webcam handles missed camera frames more reliably and ignores delayed events from a previous camera session.
