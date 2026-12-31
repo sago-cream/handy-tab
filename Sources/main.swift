@@ -185,45 +185,6 @@ final class SwiftRunLoginItem {
     }
 }
 
-// MARK: - Target Opening
-
-final class TargetOpener {
-    private var lastOpenTime: TimeInterval = 0
-    private let cooldown: TimeInterval = 0.2
-
-    func openTargetURL() {
-        let now = Date().timeIntervalSince1970
-        guard now - lastOpenTime >= cooldown else {
-            return
-        }
-
-        let config = ConfigStore.shared
-        runProcess("/usr/bin/open", arguments: [config.targetURL], timeout: 1)
-        lastOpenTime = now
-    }
-
-    private func runProcess(_ executable: String, arguments: [String], timeout: TimeInterval) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-
-        do {
-            try process.run()
-        } catch {
-            return
-        }
-
-        // Launch is synchronous, but waiting for open to exit would block the menu.
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
-            if process.isRunning {
-                process.terminate()
-            }
-        }
-    }
-}
-
 // MARK: - Python Gesture Worker
 
 struct WorkerEvent: Decodable {
@@ -432,6 +393,7 @@ final class AppController: NSObject, NSMenuDelegate {
     }
 
     func stop() {
+        targetOpener.stop()
         cameraWorker.stop()
         trackpadRecognizer.stop()
     }
@@ -592,7 +554,7 @@ final class AppController: NSObject, NSMenuDelegate {
         guard source != "trackpad" || trackpadRecognizer.isRunning else {
             return
         }
-        targetOpener.openTargetURL()
+        targetOpener.openTargetURL(config.targetURL)
     }
 
     private func prompt(
