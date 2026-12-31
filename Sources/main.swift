@@ -215,12 +215,11 @@ final class TargetOpener {
             return
         }
 
-        let deadline = Date().addingTimeInterval(timeout)
-        while process.isRunning && Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.02)
-        }
-        if process.isRunning {
-            process.terminate()
+        // Launch is synchronous, but waiting for open to exit would block the menu.
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+            if process.isRunning {
+                process.terminate()
+            }
         }
     }
 }
